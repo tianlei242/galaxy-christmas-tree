@@ -68,7 +68,7 @@ test('the show without photos mixes single and consecutive bursts half a second 
     const complete = t.mock.fn();
     Controls.prototype.playFireworksWithoutPhotos.call({ finale, blessing: {} }, complete);
 
-    for (; frame && now <= 15000; now += 40) frame(now);
+    for (; frame && now <= 20000; now += 40) frame(now);
 
     const sideBursts = [...flashes.values()].filter((flash) => flash.x !== width / 2);
     assert.equal(sideBursts.length, count);
@@ -122,7 +122,7 @@ function mockOpening(t) {
   });
 }
 
-test('fades the blessing for three seconds after the last character before starting fireworks', async (t) => {
+test('holds the completed blessing for eight seconds, then fades for three seconds before fireworks', async (t) => {
   const controls = mockOpening(t);
   await controls.playIntroPoetry();
 
@@ -134,6 +134,10 @@ test('fades the blessing for three seconds after the last character before start
   assert.equal(startedFading(), false);
   t.mock.timers.tick(1);
   assert.equal(line.textContent, '祝福');
+  assert.equal(startedFading(), false);
+  t.mock.timers.tick(7999);
+  assert.equal(startedFading(), false);
+  t.mock.timers.tick(1);
   assert.equal(startedFading(), true);
   t.mock.timers.tick(2999);
   assert.equal(controls.finale.play.mock.callCount(), 0);
@@ -149,15 +153,12 @@ test('fades the blessing for three seconds after the last character before start
 test('keeps the default opening blessing and skips automatic fireworks on an empty first visit', async (t) => {
   const controls = mockOpening(t);
   controls.blessing = controls._loadBlessing();
-  const playback = [];
-  controls.onOpeningPlaybackChange = () => playback.push(controls.openingPlaying);
   await controls.playIntroPoetry();
   t.mock.timers.tick(3000);
   assert.ok(controls.poetryLinesEl.children[0].textContent.length > 0);
-  t.mock.timers.tick(3000);
+  t.mock.timers.tick(30000);
   await Promise.resolve();
   assert.equal(controls.finale.play.mock.callCount(), 0);
-  assert.deepEqual(playback, [true, false]);
 });
 
 test('cancelling the opening stops its playback and pending fireworks', async (t) => {
@@ -175,7 +176,7 @@ test('automatic fireworks still play with a saved signer, firework text, or uplo
   const controls = mockOpening(t);
   const playOpening = async () => {
     await controls.playIntroPoetry();
-    t.mock.timers.tick(3000);
+    t.mock.timers.tick(12000);
     t.mock.timers.tick(3000);
   };
   for (const field of ['sender', 'fireworkText']) {

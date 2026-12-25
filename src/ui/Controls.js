@@ -13,6 +13,7 @@ import {
 const GREETING_STORAGE_KEY = 'galaxy_tree_greeting';
 const BLESSING_STORAGE_KEY = 'galaxy_tree_blessing';
 const DEFAULT_GREETING = 'Merry Christmas';
+const INTRO_POETRY_HOLD_MS = 8000;
 
 const DEFAULT_BLESSING = {
   to: 'TO: 亲爱的你',
@@ -382,7 +383,7 @@ export class Controls {
       t += 120;
     });
 
-    // 最后一个字出现后淡出 3 秒，再检查是否有内容可播放。
+    // 最后一个字出现后留出阅读时间，再淡出 3 秒。
     schedule(() => {
       cursor.remove();
       this.introPoetry.classList.add('is-fading');
@@ -407,7 +408,7 @@ export class Controls {
           this._setOpeningPlaying(false);
         });
       }, 3000);
-    }, lastCharacterAt);
+    }, lastCharacterAt + INTRO_POETRY_HOLD_MS);
   }
 
   _initGreeting() {

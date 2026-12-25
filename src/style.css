@@ -1183,7 +1183,7 @@ a.tool-btn {
   color: rgba(246, 232, 218, 0.62);
 }
 
-/* 开场结束后的冬日祝福语浮层（打字完停留约 3 秒后淡出，点击可编辑） */
+/* 开场结束后的冬日祝福语浮层（打字完成后留出阅读时间，再淡出，点击可编辑） */
 .blessing-finale {
   position: fixed;
   inset: 0;
@@ -1331,21 +1331,32 @@ a.tool-btn {
   .poetry-letter {
     left: 50%;
     right: auto;
-    top: calc(15.5 * var(--view-h));
+    top: calc(14.5 * var(--view-h));
     transform: translateX(-50%);
     max-width: calc(86 * var(--view-w));
-    width: calc(86 * var(--view-w));
+    width: calc(90 * var(--view-w));
     text-align: center;
+    padding: 12px 14px 14px;
+    border-color: rgba(248, 212, 123, 0.2);
+    background: linear-gradient(180deg, rgba(7, 8, 13, 0.76), rgba(8, 9, 14, 0.54));
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.22), inset 0 1px rgba(255, 245, 220, 0.045);
+    -webkit-backdrop-filter: blur(7px);
+    backdrop-filter: blur(7px);
   }
 
   .poetry-to {
-    margin-bottom: 10px;
+    margin-bottom: 7px;
+    font-size: clamp(18px, calc(4.6 * var(--view-w)), 23px);
   }
 
   .poetry-lines {
-    font-size: clamp(20px, calc(5.4 * var(--view-w)), 25px);
-    line-height: 1.78;
-    letter-spacing: 0.08em;
+    font-size: clamp(18px, calc(4.65 * var(--view-w)), 22px);
+    line-height: 1.52;
+    letter-spacing: 0.045em;
+  }
+
+  .poetry-line {
+    min-height: 1.58em;
   }
 
   .blessing-input,

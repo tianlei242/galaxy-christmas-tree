@@ -46,7 +46,6 @@ export class SoundEngine {
     };
     this._samplesPromise = null;
     this._preloadTimer = 0;
-    this._duckRestoreTimer = 0;
     this._lastLiftMs = 0;
     this.lastSparkMs = 0;
     this.sparkIndex = 0;
@@ -54,7 +53,7 @@ export class SoundEngine {
     this._trackAudio = null;
     this._trackAudioUrl = '';
     this._trackAudioPlaying = false;
-    this._trackBaseVolume = 0.82;
+    this._trackBaseVolume = 0.90;
     this._audioTrackFailed = new Set();
     this._audioPlaySeq = 0;
     this._audioStallTimer = 0;
@@ -64,9 +63,7 @@ export class SoundEngine {
     this._trackAudioPendingPromise = null;
     this._primingTrackAudio = false;
     this._reusedDomAudio = false;
-    this._fireworksDuckActive = false;
-    this._duckSynthGain = 0.36;
-    this._duckAudioVolume = 0.28;
+    this._fireworksActive = false;
 
     if (this.enabled && !this._isIOS() && this._shouldUseAudioTrack(this.currentTrack)) {
       try {
@@ -175,7 +172,7 @@ export class SoundEngine {
       this.masterGain.connect(ctx.destination);
 
       this.musicGain = ctx.createGain();
-      this.musicGain.gain.value = this._fireworksDuckActive ? this._duckSynthGain : 0.9;
+      this.musicGain.gain.value = 0.96;
       this.musicGain.connect(this.masterGain);
 
       const sfxOut = typeof ctx.createDynamicsCompressor === 'function'
@@ -192,7 +189,7 @@ export class SoundEngine {
         : this.masterGain;
 
       this.sfxGain = ctx.createGain();
-      this.sfxGain.gain.value = 0.95;
+      this.sfxGain.gain.value = this._fireworksActive ? 0.58 : 0.72;
       this.sfxGain.connect(sfxOut);
 
       const rate = ctx.sampleRate || 44100;
@@ -275,55 +272,13 @@ export class SoundEngine {
 
   setFireworksActive(active) {
     const next = Boolean(active);
-    if (this._fireworksDuckActive === next) return;
-    this._fireworksDuckActive = next;
-    globalThis.clearTimeout(this._duckRestoreTimer);
-    this._duckRestoreTimer = 0;
-
-    if (this._trackAudio) {
-      try {
-        this._trackAudio.volume = next ? this._duckAudioVolume : this._trackBaseVolume;
-      } catch {}
-    }
-    if (this.ctx && this.musicGain) {
-      const now = this.ctx.currentTime;
-      this.musicGain.gain.cancelScheduledValues(now);
-      this.musicGain.gain.setValueAtTime(this.musicGain.gain.value, now);
-      this.musicGain.gain.linearRampToValueAtTime(
-        next ? this._duckSynthGain : 0.9,
-        now + (next ? 0.18 : 0.9)
-      );
-    }
-  }
-
-  _duckMusic(durationSec = 2.4) {
-    if (this._fireworksDuckActive) return;
-    if (this.ctx && this.musicGain) {
-      const now = this.ctx.currentTime;
-      this.musicGain.gain.cancelScheduledValues(now);
-      this.musicGain.gain.setValueAtTime(this.musicGain.gain.value, now);
-      this.musicGain.gain.linearRampToValueAtTime(this._duckSynthGain, now + 0.14);
-    }
-    if (this._trackAudio) {
-      try {
-        this._trackAudio.volume = this._duckAudioVolume;
-      } catch {}
-    }
-
-    globalThis.clearTimeout(this._duckRestoreTimer);
-    this._duckRestoreTimer = globalThis.setTimeout(() => {
-      if (this._fireworksDuckActive) return;
-      if (this._trackAudio) {
-        try {
-          this._trackAudio.volume = this._trackBaseVolume;
-        } catch {}
-      }
-      if (!this.ctx || !this.musicGain) return;
-      const t = this.ctx.currentTime;
-      this.musicGain.gain.cancelScheduledValues(t);
-      this.musicGain.gain.setValueAtTime(this.musicGain.gain.value, t);
-      this.musicGain.gain.linearRampToValueAtTime(0.9, t + 0.8);
-    }, durationSec * 1000);
+    if (this._fireworksActive === next) return;
+    this._fireworksActive = next;
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    this.sfxGain.gain.cancelScheduledValues(now);
+    this.sfxGain.gain.setValueAtTime(this.sfxGain.gain.value, now);
+    this.sfxGain.gain.linearRampToValueAtTime(next ? 0.58 : 0.72, now + (next ? 0.18 : 0.3));
   }
 
   // 主音色：sine 基频 + 2× triangle 双振荡器钟琴音色
@@ -448,7 +403,7 @@ export class SoundEngine {
       el.loop = true;
       el.preload = 'auto';
       el.playsInline = true;
-      el.volume = this._fireworksDuckActive ? this._duckAudioVolume : this._trackBaseVolume;
+      el.volume = this._trackBaseVolume;
       el.setAttribute?.('playsinline', '');
       el.setAttribute?.('webkit-playsinline', '');
       el.setAttribute?.('x5-playsinline', '');
@@ -516,7 +471,7 @@ export class SoundEngine {
     const restore = () => {
       if (!el) return;
       el.muted = false;
-      el.volume = this._fireworksDuckActive ? this._duckAudioVolume : this._trackBaseVolume;
+      el.volume = this._trackBaseVolume;
     };
     try {
       el = this._ensureTrackAudio(url);
@@ -584,7 +539,7 @@ export class SoundEngine {
     const seq = ++this._audioPlaySeq;
     try {
       el.muted = false;
-      el.volume = this._fireworksDuckActive ? this._duckAudioVolume : this._trackBaseVolume;
+      el.volume = this._trackBaseVolume;
       const playPromise = el.play?.();
       this._trackAudioPlaying = true;
       this._trackAudioPending = Boolean(playPromise && typeof playPromise.then === 'function');
@@ -731,11 +686,10 @@ export class SoundEngine {
 
     const played = this._playSample('lift', {
       pan,
-      volume: big ? 0.56 : 0.42,
+      volume: big ? 0.34 : 0.26,
       rateMin: 0.90,
       rateMax: 1.12,
     });
-    if (played) this._duckMusic(2.2);
     return played;
   }
 
@@ -748,25 +702,24 @@ export class SoundEngine {
     const played =
       this._playSample(primary, {
         pan,
-        volume: big ? 0.95 : 0.72,
+        volume: big ? 0.58 : 0.44,
         rateMin: 0.88,
         rateMax: 1.10,
       }) ||
       this._playSample(fallback, {
         pan,
-        volume: big ? 0.95 : 0.72,
+        volume: big ? 0.58 : 0.44,
         rateMin: 0.88,
         rateMax: 1.10,
       });
 
     if (played) {
-      this._duckMusic(2.6);
       if (big || Math.random() < 0.65) {
         const crackleGroup = big ? 'crackle' : 'crackleSmall';
         const crackleFallback = big ? 'crackleSmall' : 'crackle';
         const crackleOpts = {
           pan: clamp(pan + (Math.random() - 0.5) * 0.35, -0.85, 0.85),
-          volume: big ? 0.52 : 0.34,
+          volume: big ? 0.30 : 0.20,
           rateMin: 0.92,
           rateMax: 1.08,
           delay: 0.14 + Math.random() * 0.12,
@@ -972,7 +925,6 @@ export class SoundEngine {
   }
 
   dispose() {
-    this._fireworksDuckActive = false;
     this.stopMusicPlayback({ resetTime: true });
     this._trackAudio = null;
     this._trackAudioUrl = '';
@@ -982,7 +934,6 @@ export class SoundEngine {
     this._iosHtmlAudio = null;
     globalThis.clearTimeout(this._preloadTimer);
     this._preloadTimer = 0;
-    globalThis.clearTimeout(this._duckRestoreTimer);
     if (this.ctx && typeof this.ctx.close === 'function') {
       try {
         this.ctx.close();

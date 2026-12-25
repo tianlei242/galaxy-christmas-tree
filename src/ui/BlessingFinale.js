@@ -1,5 +1,7 @@
 const BURST_SECONDS = 1.70;
-const TEXT_SECONDS = 4.0;
+// Keep the fully formed particle blessing readable for about eight seconds,
+// then let its existing 1.05-second particle release/fade finish.
+const TEXT_SECONDS = 9.1;
 const CENTER_BURST_START = 2.36;
 const GOLD = '#ffd082';
 const IVORY = '#fff7e2';
@@ -225,6 +227,20 @@ function drawBlessing(ctx, labels, width, age, alpha, reduced, theme, sprite) {
   }
 }
 
+function drawTextBackdrop(ctx, labels, width) {
+  if (!labels?.length) return;
+  const top = Math.min(...labels.map((label) => label.y - label.height / 2));
+  const bottom = Math.max(...labels.map((label) => label.y + label.height / 2));
+  const centerY = (top + bottom) / 2;
+  const radius = Math.max(width * 0.72, (bottom - top) * 1.35, 1);
+  const shade = ctx.createRadialGradient(width / 2, centerY, 1, width / 2, centerY, radius);
+  shade.addColorStop(0, 'rgba(3, 4, 8, 0.48)');
+  shade.addColorStop(0.48, 'rgba(3, 4, 8, 0.32)');
+  shade.addColorStop(1, 'rgba(3, 4, 8, 0)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, top - 38, width, bottom - top + 76);
+}
+
 function emitBurstSound(burst, elapsed, isCenter, onSound) {
   const age = elapsed - burst.start;
   if (age < -0.56 || age >= BURST_SECONDS) return;
@@ -338,6 +354,9 @@ export class BlessingFinale {
         }
         const ignition = reduced ? 1 : 0.48 + 0.52 * unit(age / 0.22);
         const alpha = ignition * unit((TEXT_SECONDS - age) / 1.05);
+        ctx.globalCompositeOperation = 'source-over';
+        drawTextBackdrop(ctx, labels, width);
+        ctx.globalCompositeOperation = reduced ? 'source-over' : 'lighter';
         drawBlessing(ctx, labels, width, age, alpha, reduced, theme, letterSpark);
       }
       this.frame = requestAnimationFrame(render);

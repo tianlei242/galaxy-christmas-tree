@@ -586,7 +586,7 @@ test('iOS unlock configures playback audioSession, resumes interrupted state, an
   assert.equal(silentWavForSynth.playsInline, true);
 });
 
-test('SoundEngine streams default Last Christmas MP3, handles pause/resume/duck/switch, and retries after NotAllowedError', async (t) => {
+test('SoundEngine streams default Last Christmas MP3, handles pause/resume/switch, and retries after NotAllowedError', async (t) => {
   const log = { instances: [], oscillators: [], filters: [], buffersStarted: 0, resumes: 0, suspends: 0 };
   globalThis.AudioContext = createFakeAudioContextClass(log);
 
@@ -737,7 +737,7 @@ test('SoundEngine falls back from jsDelivr CDN to fastly mirror, local GitHub Pa
   assert.equal(engine.isPlaying, true);
 });
 
-test('setFireworksActive holds both MP3 and synth music at a steady low volume until the show ends', async (t) => {
+test('fireworks do not duck background music and use a lower SFX mix', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
   const log = { instances: [], oscillators: [], filters: [], buffersStarted: 0, resumes: 0, suspends: 0 };
   globalThis.AudioContext = createFakeAudioContextClass(log);
@@ -775,24 +775,19 @@ test('setFireworksActive holds both MP3 and synth music at a steady low volume u
   await engine.unlock({ fromGesture: true });
 
   // Normal level before fireworks
-  assert.equal(created[0].volume, 0.82);
-  assert.equal(engine.musicGain.gain.value, 0.9);
+  assert.equal(created[0].volume, 0.90);
+  assert.equal(engine.musicGain.gain.value, 0.96);
+  assert.equal(engine.sfxGain.gain.value, 0.72);
 
-  // Fireworks show starts: lowers steadily without auto-restore timer
+  // Fireworks show leaves the music at its regular level.
   engine.setFireworksActive(true);
-  assert.equal(created[0].volume, 0.28);
-  assert.equal(engine.musicGain.gain.value, 0.36);
+  assert.equal(created[0].volume, 0.90);
+  assert.equal(engine.musicGain.gain.value, 0.96);
 
-  // Individual burst ducking during the show must not cause pumping or restore volume
-  engine._duckMusic(1.5);
-  t.mock.timers.tick(5000);
-  assert.equal(created[0].volume, 0.28);
-  assert.equal(engine.musicGain.gain.value, 0.36);
-
-  // Fireworks show ends: restores smoothly to normal levels
+  // Fireworks show ends without a volume jump or timer-driven music change.
   engine.setFireworksActive(false);
-  assert.equal(created[0].volume, 0.82);
-  assert.equal(engine.musicGain.gain.value, 0.9);
+  assert.equal(created[0].volume, 0.90);
+  assert.equal(engine.musicGain.gain.value, 0.96);
 });
 
 test('WeChat markSceneReady invokes WeixinJSBridge and retries paused audio on tap', async (t) => {
@@ -988,7 +983,7 @@ test('deferStart silent priming ignores early playing event and stays silent unt
   assert.equal(created[0].paused, true);
   assert.equal(created[0].currentTime, 0);
   assert.equal(created[0].muted, false);
-  assert.equal(created[0].volume, 0.82);
+  assert.equal(created[0].volume, 0.90);
   // First play() was strictly muted and volume 0, and pause() ran before unmuting
   assert.deepEqual(playingSnapshots[0], { muted: true, volume: 0 });
   assert.deepEqual(pauseSnapshots[0], { muted: true, volume: 0 });
@@ -998,5 +993,5 @@ test('deferStart silent priming ignores early playing event and stays silent unt
   assert.equal(engine.isPlaying, true);
   assert.equal(created[0].paused, false);
   assert.equal(created[0].muted, false);
-  assert.equal(created[0].volume, 0.82);
+  assert.equal(created[0].volume, 0.90);
 });
