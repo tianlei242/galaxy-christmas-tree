@@ -464,6 +464,43 @@ test('pending pre-gesture resume does not deadlock subsequent user-gesture toggl
   assert.equal(engine.isPendingUnlock, false);
 });
 
+test('start tap plays immediately and only sustained buffering retries at the same position', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const plays = [];
+  globalThis.Audio = class extends EventTarget {
+    currentTime = 0;
+    readyState = 4;
+    load() { this.currentTime = 0; }
+    pause() { this.paused = true; }
+    play() {
+      this.paused = false;
+      plays.push(this.currentTime);
+      return Promise.resolve();
+    }
+  };
+  const engine = new SoundEngine({ deferStart: true });
+  t.after(() => { engine.dispose(); delete globalThis.Audio; });
+  assert.deepEqual(plays, []);
+  engine.markSceneReady({ fromGesture: true });
+  assert.deepEqual(plays, [0]);
+  await Promise.resolve();
+  const audio = engine._trackAudio;
+  audio.currentTime = 10;
+  audio.readyState = 2;
+  audio.dispatchEvent(new Event('stalled'));
+  audio.currentTime = 11;
+  t.mock.timers.tick(3000);
+  assert.deepEqual(plays, [0]);
+  audio.dispatchEvent(new Event('waiting'));
+  t.mock.timers.tick(3000);
+  assert.deepEqual(plays, [0, 11]);
+  audio.currentTime = 15;
+  audio.dispatchEvent(new Event('waiting'));
+  await engine.setPageHidden(true);
+  t.mock.timers.tick(3000);
+  assert.deepEqual(plays, [0, 11]);
+});
+
 test('deferStart waits for markSceneReady() before playing music even if unlocked early', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval'] });
   const log = { instances: [], oscillators: [], filters: [], buffersStarted: 0, resumes: 0, suspends: 0 };

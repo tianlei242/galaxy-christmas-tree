@@ -13,7 +13,7 @@ import {
 const GREETING_STORAGE_KEY = 'galaxy_tree_greeting';
 const BLESSING_STORAGE_KEY = 'galaxy_tree_blessing';
 const DEFAULT_GREETING = 'Merry Christmas';
-const INTRO_POETRY_HOLD_MS = 8000;
+const INTRO_POETRY_HOLD_MS = 5000;
 
 const DEFAULT_BLESSING = {
   to: 'TO: 亲爱的你',
@@ -1005,6 +1005,7 @@ export class Controls {
     });
 
     document.addEventListener('keydown', (e) => {
+      if (document.getElementById('start-screen')) return;
       if (this.editingGreeting || document.getElementById('tree-share-dialog').open) return;
       if (e.key === 'Escape') {
         if (this.blessingModal && !this.blessingModal.classList.contains('hidden')) {

@@ -1,7 +1,9 @@
 const BURST_SECONDS = 1.70;
 // Keep the fully formed particle blessing readable for about eight seconds,
 // then let its existing 1.05-second particle release/fade finish.
-const TEXT_SECONDS = 9.1;
+const TEXT_HOLD = 5;
+const TEXT_FADE = 1.05;
+const TEXT_IGNITION = 0.22;
 const CENTER_BURST_START = 2.36;
 const GOLD = '#ffd082';
 const IVORY = '#fff7e2';
@@ -207,7 +209,7 @@ function drawBurst(ctx, burst, time, width, height, radius = burstRadius(burst, 
 }
 
 function drawBlessing(ctx, labels, width, age, alpha, reduced, theme, sprite) {
-  const release = reduced ? 0 : unit((age - TEXT_SECONDS + 1.05) / 1.05);
+  const release = reduced ? 0 : unit((age - TEXT_IGNITION - TEXT_HOLD) / TEXT_FADE);
   const flash = reduced ? 0 : Math.exp(-age * 5);
   const expansion = 1 - 0.16 * flash;
   const centerY = (labels[0].y - labels[0].height / 2
@@ -234,8 +236,8 @@ function drawTextBackdrop(ctx, labels, width) {
   const centerY = (top + bottom) / 2;
   const radius = Math.max(width * 0.72, (bottom - top) * 1.35, 1);
   const shade = ctx.createRadialGradient(width / 2, centerY, 1, width / 2, centerY, radius);
-  shade.addColorStop(0, 'rgba(3, 4, 8, 0.48)');
-  shade.addColorStop(0.48, 'rgba(3, 4, 8, 0.32)');
+  shade.addColorStop(0, 'rgba(3, 4, 8, 0.26)');
+  shade.addColorStop(0.48, 'rgba(3, 4, 8, 0.15)');
   shade.addColorStop(1, 'rgba(3, 4, 8, 0)');
   ctx.fillStyle = shade;
   ctx.fillRect(0, top - 38, width, bottom - top + 76);
@@ -301,6 +303,7 @@ export class BlessingFinale {
       0.5, 0.49, standalone ? bursts.at(-1).start + 0.95 : CENTER_BURST_START, GOLD, amber, 1, 304
     );
     const textStart = centerBurst ? centerBurst.start + 0.30 : 0;
+    const textDuration = (reduced ? 0 : TEXT_IGNITION) + TEXT_HOLD + TEXT_FADE;
     let width = 0;
     let height = 0;
     let labels, previous, theme, letterSpark;
@@ -309,7 +312,7 @@ export class BlessingFinale {
     const render = (now) => {
       if (previous !== undefined) elapsed += Math.min(0.12, (now - previous) / 1000);
       previous = now;
-      if (elapsed >= textStart + TEXT_SECONDS) {
+      if (elapsed >= textStart + textDuration) {
         this.cancel();
         complete();
         return;
@@ -352,8 +355,8 @@ export class BlessingFinale {
           textChimed = true;
           this.onSound('chime');
         }
-        const ignition = reduced ? 1 : 0.48 + 0.52 * unit(age / 0.22);
-        const alpha = ignition * unit((TEXT_SECONDS - age) / 1.05);
+        const ignition = reduced ? 1 : 0.48 + 0.52 * unit(age / TEXT_IGNITION);
+        const alpha = ignition * unit((textDuration - age) / TEXT_FADE);
         ctx.globalCompositeOperation = 'source-over';
         drawTextBackdrop(ctx, labels, width);
         ctx.globalCompositeOperation = reduced ? 'source-over' : 'lighter';

@@ -122,7 +122,7 @@ function mockOpening(t) {
   });
 }
 
-test('holds the completed blessing for eight seconds, then fades for three seconds before fireworks', async (t) => {
+test('holds the completed blessing for five seconds, then fades for three seconds before fireworks', async (t) => {
   const controls = mockOpening(t);
   await controls.playIntroPoetry();
 
@@ -135,7 +135,7 @@ test('holds the completed blessing for eight seconds, then fades for three secon
   t.mock.timers.tick(1);
   assert.equal(line.textContent, '祝福');
   assert.equal(startedFading(), false);
-  t.mock.timers.tick(7999);
+  t.mock.timers.tick(4999);
   assert.equal(startedFading(), false);
   t.mock.timers.tick(1);
   assert.equal(startedFading(), true);

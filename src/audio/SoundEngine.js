@@ -429,8 +429,29 @@ export class SoundEngine {
         }
       });
       el.addEventListener?.('canplay', clearStall);
+      const watchBuffering = () => {
+        if (!this._trackAudioPlaying || this._audioStallTimer || !(el.currentTime > 0)) return;
+        const position = el.currentTime;
+        const seq = this._audioPlaySeq;
+        this._audioStallTimer = globalThis.setTimeout(() => {
+          this._audioStallTimer = 0;
+          if (seq !== this._audioPlaySeq || !this._trackAudioPlaying || el.paused ||
+              el.currentTime !== position || el.readyState >= 3 || this.suspendedByPage) return;
+          // Retry once per position; let native buffering handle short interruptions.
+          if (this._lastRetryPosition === position) return;
+          this._lastRetryPosition = position;
+          this.stopMusicPlayback();
+          el.load();
+          // Before metadata loads, currentTime sets the default playback start position.
+          try { el.currentTime = position; } catch {}
+          this._startAudioTrack(this.currentTrack);
+        }, 3000);
+      };
+      el.addEventListener?.('waiting', watchBuffering);
+      el.addEventListener?.('stalled', watchBuffering);
       el.addEventListener?.('pause', () => {
-        if (!this._trackAudioPlaying) return;
+        if (!this._trackAudioPlaying || el.paused === false) return;
+        clearStall();
         this._trackAudioPlaying = false;
         this._emitChange();
       });
@@ -802,16 +823,17 @@ export class SoundEngine {
     }
   }
 
-  markSceneReady() {
+  markSceneReady({ fromGesture = false } = {}) {
     if (this.readyToPlay) return;
     this.readyToPlay = true;
     if (!this.enabled || this.suspendedByPage) return;
+    if (fromGesture) this.unlock({ fromGesture: true });
     this._invokeWeChatUnlock(() => {
       if (this.enabled && !this.suspendedByPage && (!this.isPlaying || this.ctx?.state !== 'running')) {
         this.unlock({ fromGesture: true });
       }
     });
-    if (!this.isPlaying || this.ctx?.state !== 'running') {
+    if (!fromGesture && (!this.isPlaying || this.ctx?.state !== 'running')) {
       this.unlock({ fromGesture: false });
     }
   }

@@ -15,6 +15,7 @@ const sharedId = new URL(location.href).searchParams.get('s');
 let sharedTree;
 
 function showFatalError(msg) {
+  document.getElementById('start-screen')?.remove();
   errorText.textContent = msg;
   errorOverlay.classList.remove('hidden');
   if (sharedId === null) return;
@@ -51,6 +52,7 @@ function showFatalError(msg) {
 async function start() {
   const sound = new SoundEngine({ deferStart: true });
   const tryUnlockAudio = (e) => {
+    if (!sound.readyToPlay) return;
     if (e.target?.closest?.('#btn-sound, #btn-music-next')) return;
     sound.unlock({ fromGesture: true });
   };
@@ -84,18 +86,29 @@ async function start() {
   );
 
   const photoStore = sharedTree ? null : new PhotoStore();
+  const startScreen = document.createElement('button');
+  startScreen.id = 'start-screen';
+  startScreen.disabled = true;
+  document.body.append(startScreen);
+  const playOpening = () => {
+    controls.playIntroPoetry();
+    syncPlayback();
+    handController.schedulePreload();
+  };
+  startScreen.addEventListener('click', () => {
+    startScreen.remove();
+    sound.markSceneReady({ fromGesture: true });
+    playOpening();
+    setTimeout(() => {
+      if (sound.isPendingUnlock) controls.showAutoplayHint();
+    }, 450);
+  }, { once: true });
 
   const experience = new Experience(canvas, {
     onStatus: (info) => controls?.updateStatus(info),
     onError: (msg) => showFatalError(msg),
     onSpark: () => sound.playSpark((experience._ndc?.x || 0) * 0.65),
     onFireworkSound: (type, detail) => sound.playFireworkEvent(type, detail),
-    onFirstFrame: () => {
-      sound.markSceneReady();
-      setTimeout(() => {
-        if (sound.isPendingUnlock) controls?.showAutoplayHint();
-      }, 450);
-    },
     onIntroStart: () => {
       document.body.classList.add('intro-pending');
       controls?.cancelIntroPoetry();
@@ -103,9 +116,10 @@ async function start() {
     },
     onIntroReveal: () => document.body.classList.remove('intro-pending'),
     onIntroComplete: () => {
-      controls?.playIntroPoetry();
-      syncPlayback();
-      handController.schedulePreload();
+      if (!startScreen.isConnected) return playOpening();
+      startScreen.textContent = '轻点屏幕开始';
+      startScreen.disabled = false;
+      startScreen.focus({ preventScroll: true });
     },
     onFocusChange: (photoId) => {
       controls?.syncModeUI();
